@@ -19,13 +19,21 @@ artist_amount = input(
 ).strip()
 artist_amount = int(artist_amount)
 
+duplex_choice = input(
+    "Duplexdruck-Ausrichtung? [1] Standard [2] Lange Seite drehen [3] Kurze Seite drehen: "
+).strip()
+duplex_mode = {
+    "2": CardGenerator.DUPLEX_LONG_EDGE,
+    "3": CardGenerator.DUPLEX_SHORT_EDGE
+}.get(duplex_choice, CardGenerator.DUPLEX_NONE)
+
 tracks = spotify_client.get_playlist_tracks(
     playlist_url,
     date_format,
     artist_amount
 )
 
-card_generator = CardGenerator("hitcards.pdf")
+card_generator = CardGenerator("hitcards.pdf", duplex_mode=duplex_mode)
 card_generator.create_pdf(tracks)
 
 #Answer key for the reveal service, keyed by the opaque card_id encoded in each QR code

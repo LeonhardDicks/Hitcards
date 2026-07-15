@@ -32,9 +32,26 @@ class CardGenerator:
     TITLE_Y_RATIO = 0.28
     TITLE_LINE_HEIGHT = 16
 
-    def __init__(self, output_path: str = "hitcards.pdf", reveal_base_url: str | None = None):
+    #Which physical edge the printer flips the sheet along for duplex printing -
+    #determines which back-page grid slot a given song's QR actually needs to be
+    #drawn in for it to end up on the back of that same song's front card
+    DUPLEX_NONE = "none"
+    DUPLEX_LONG_EDGE = "long_edge"
+    DUPLEX_SHORT_EDGE = "short_edge"
+    DUPLEX_MODES = {DUPLEX_NONE, DUPLEX_LONG_EDGE, DUPLEX_SHORT_EDGE}
+
+    def __init__(
+        self,
+        output_path: str = "hitcards.pdf",
+        reveal_base_url: str | None = None,
+        duplex_mode: str = DUPLEX_NONE
+    ):
         """Constructor that generates individual card size depending on page format"""
         self.output_path = output_path
+
+        if duplex_mode not in self.DUPLEX_MODES:
+            raise ValueError(f"duplex_mode must be one of {self.DUPLEX_MODES}")
+        self.duplex_mode = duplex_mode
 
         #The QR code must point at our own reveal service, not directly at Spotify,
         #so a real deployed URL is required - no guessed/hardcoded fallback
@@ -79,11 +96,34 @@ class CardGenerator:
             self.draw_front_card(pdf, song, x, y)
 
     def draw_back_page(self, pdf: canvas.Canvas, songs: list[Song]) -> None:
-        """Draws back page on canvas using border drawing and qr-code-card drawing methods for CARDS_PER_PAGE songs"""
-        for index, song in enumerate(songs):
+        """Draws back page on canvas, placing each song's QR in whichever grid slot
+        will physically end up behind that same song's front card after duplex
+        printing (see duplex_mode)."""
+        for index in range(len(songs)):
             x, y = self.get_card_position(index)
             self.draw_card_border(pdf, x, y)
-            self.draw_back_card(pdf, song, x, y)
+
+            song_index = self.mirrored_index(index)
+            if song_index < len(songs):
+                self.draw_back_card(pdf, songs[song_index], x, y)
+
+    def mirrored_index(self, index: int) -> int:
+        """Maps a back-page grid slot to the song it should show.
+
+        DUPLEX_NONE: no adjustment - slot N shows song N, as printed today.
+        DUPLEX_LONG_EDGE: flipping the sheet along its long (vertical) edge mirrors
+        columns left-right, so the back's column must be mirrored to compensate.
+        DUPLEX_SHORT_EDGE: flipping along the short (horizontal) edge mirrors rows
+        top-bottom instead, so the row must be mirrored.
+        """
+        row, col = divmod(index, self.COLUMNS)
+
+        if self.duplex_mode == self.DUPLEX_LONG_EDGE:
+            col = self.COLUMNS - 1 - col
+        elif self.duplex_mode == self.DUPLEX_SHORT_EDGE:
+            row = self.ROWS - 1 - row
+
+        return row * self.COLUMNS + col
 
     def get_card_position(self, index: int) -> tuple[float, float]:
         """Determines card position on page as output by its index"""
