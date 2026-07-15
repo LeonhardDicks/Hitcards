@@ -4,9 +4,9 @@ from dotenv import load_dotenv
 from urllib.parse import urlparse
 from song import Song
 
+import hashlib
 import os
 import re
-import secrets
 
 load_dotenv()
 
@@ -88,7 +88,19 @@ class SpotifyClient:
             return release_date
 
         return release_date[:4]
-    
+
+    @staticmethod
+    def make_card_id(track_id: str, title: str, artists: str, release_date: str) -> str:
+        """Deterministic per-card id, hashed from the track plus its printed values.
+
+        Regenerating the same deck with the same formatting always yields the same
+        ids, so Render's reveal_data.json doesn't need re-uploading for an unchanged
+        reprint. Changing the formatting (or the track itself) naturally produces a
+        different id instead of silently overwriting older, differently-printed data.
+        """
+        digest = hashlib.sha256(f"{track_id}|{title}|{artists}|{release_date}".encode())
+        return digest.hexdigest()[:10]
+
     def get_playlist_tracks(
         self,
         playlist_url: str,
@@ -114,17 +126,19 @@ class SpotifyClient:
                     continue
 
                 #Save all necessary information
+                title = track["name"]
+                artists = self.format_artists(track, artist_amount)
+                release_date = self.format_release_date(
+                    track["album"]["release_date"],
+                    date_format
+                )
+
                 tracks.append(Song(
-                    title=track["name"],
-                    artists=self.format_artists(track, artist_amount),
-                    release_date=self.format_release_date(
-                        track["album"]["release_date"],
-                        date_format
-                    ),
+                    title=title,
+                    artists=artists,
+                    release_date=release_date,
                     track_id=track["id"],
-                    #Opaque per-card id, deliberately not derived from track_id so that
-                    #duplicate tracks (within one deck or across decks over time) never collide
-                    card_id=secrets.token_hex(5)
+                    card_id=self.make_card_id(track["id"], title, artists, release_date)
                 ))
             
             results = self.spotify.next(results) if results["next"] else None
