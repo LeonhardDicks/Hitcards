@@ -6,4 +6,5 @@ class Song:
     title: str
     artists: str
     release_date: str
-    spotify_url: str
+    track_id: str
+    card_id: str

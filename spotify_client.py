@@ -6,6 +6,7 @@ from song import Song
 
 import os
 import re
+import secrets
 
 load_dotenv()
 
@@ -120,7 +121,10 @@ class SpotifyClient:
                         track["album"]["release_date"],
                         date_format
                     ),
-                    spotify_url=track["external_urls"]["spotify"]
+                    track_id=track["id"],
+                    #Opaque per-card id, deliberately not derived from track_id so that
+                    #duplicate tracks (within one deck or across decks over time) never collide
+                    card_id=secrets.token_hex(5)
                 ))
             
             results = self.spotify.next(results) if results["next"] else None

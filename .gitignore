@@ -1,5 +1,8 @@
 .env
 .cache
+.cache-reveal
 .venv/
 __pycache__/
 *.pyc
+reveal_data.json
+hitcards.pdf

@@ -1,3 +1,5 @@
+import json
+
 from spotify_client import SpotifyClient
 from card_generator import CardGenerator
 
@@ -26,6 +28,19 @@ tracks = spotify_client.get_playlist_tracks(
 card_generator = CardGenerator("hitcards.pdf")
 card_generator.create_pdf(tracks)
 
+#Answer key for the reveal service, keyed by the opaque card_id encoded in each QR code
+reveal_data = {
+    track.card_id: {
+        "title": track.title,
+        "artists": track.artists,
+        "release_date": track.release_date,
+        "track_id": track.track_id
+    }
+    for track in tracks
+}
+with open("reveal_data.json", "w", encoding="utf-8") as f:
+    json.dump(reveal_data, f, ensure_ascii=False, indent=2)
+
 for i, track in enumerate(tracks, start=1):
 
     print(
@@ -36,3 +51,4 @@ for i, track in enumerate(tracks, start=1):
     )
 
 print("PDF wurde erstellt: hitcards.pdf")
+print("Antwortdaten fuer den Reveal-Service wurden erstellt: reveal_data.json")

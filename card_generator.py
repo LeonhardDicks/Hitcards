@@ -1,12 +1,17 @@
 from io import BytesIO
 
 import qrcode
+from dotenv import load_dotenv
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 from reportlab.lib.utils import ImageReader
 
 from song import Song
+
+import os
+
+load_dotenv()
 
 
 class CardGenerator:
@@ -27,9 +32,19 @@ class CardGenerator:
     TITLE_Y_RATIO = 0.28
     TITLE_LINE_HEIGHT = 16
 
-    def __init__(self, output_path: str = "hitcards.pdf"):
+    def __init__(self, output_path: str = "hitcards.pdf", reveal_base_url: str | None = None):
         """Constructor that generates individual card size depending on page format"""
         self.output_path = output_path
+
+        #The QR code must point at our own reveal service, not directly at Spotify,
+        #so a real deployed URL is required - no guessed/hardcoded fallback
+        self.reveal_base_url = reveal_base_url or os.getenv("REVEAL_BASE_URL")
+        if not self.reveal_base_url:
+            raise ValueError(
+                "REVEAL_BASE_URL is not set. Pass reveal_base_url or set it in .env "
+                "to the deployed reveal service's URL."
+            )
+
         self.card_width = (
             self.PAGE_WIDTH
             - 2 * self.MARGIN
@@ -140,13 +155,14 @@ class CardGenerator:
         qr_x = x + (self.card_width - qr_size) / 2
         qr_y = y + (self.card_height - qr_size) / 2
 
-        qr_image = self.create_qr_image(song.spotify_url)
+        reveal_url = f"{self.reveal_base_url}/reveal/{song.card_id}"
+        qr_image = self.create_qr_image(reveal_url)
         pdf.drawImage(qr_image, qr_x, qr_y, qr_size, qr_size)
 
 
     @staticmethod
     def create_qr_image(url: str) -> ImageReader:
-        """Creates QR-Code from spotify URL"""
+        """Creates QR-Code from a URL"""
         qr = qrcode.QRCode(
             version=None,
             box_size=10,
