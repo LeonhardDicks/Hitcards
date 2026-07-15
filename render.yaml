@@ -3,6 +3,7 @@ services:
     name: hitcards-reveal
     env: python
     buildCommand: pip install -r reveal_service/requirements.txt
+    # Do not add a -w flag: session_store.py's in-memory sessions only work with a single worker
     startCommand: gunicorn reveal_service.app:app
     envVars:
       - key: SPOTIFY_CLIENT_ID
@@ -11,5 +12,5 @@ services:
         sync: false
       - key: SPOTIFY_REDIRECT_URI
         sync: false
-      - key: SPOTIFY_REFRESH_TOKEN
+      - key: FLASK_SECRET_KEY
         sync: false

@@ -9,7 +9,7 @@ Each card has a front showing the artist(s), release year (or full date), and so
 1. Enter a Spotify playlist URL and a couple of formatting choices.
 2. Hitcards fetches every track via the Spotify Web API, cleaning up artist names that are already mentioned in the title.
 3. A print-ready PDF is generated: a front page (text) followed by a matching back page (QR code) for every 12 songs, laid out for duplex printing. A companion `reveal_data.json` "answer key" is written alongside it.
-4. Each QR code points to a small deployed web page (`reveal_service/`) that starts real playback via Spotify Connect on your active device, showing only a "Mystery Track" screen until you manually tap Reveal — preserving the guessing game instead of Spotify's Now Playing screen spoiling the answer.
+4. Each QR code points to a small deployed web app (`reveal_service/`) where each player logs in with their *own* Spotify account, scans cards with an in-page camera without ever leaving the site, and gets real Spotify Connect playback on their own device — showing only a "Mystery Track" screen until they manually tap Reveal, preserving the guessing game instead of Spotify's Now Playing screen spoiling the answer.
 
 ## Setup
 
@@ -38,17 +38,19 @@ You'll be prompted for a playlist URL, whether to show the full release date or 
 
 ## Reveal service
 
-`reveal_service/` is a small Flask app that turns a QR scan into blind Spotify Connect playback instead of opening the Spotify app directly.
+`reveal_service/` is a small Flask app: each player logs in with their own Spotify account, then scans cards with an in-page camera (`play.js` + a vendored [jsQR](https://github.com/cozmo/jsQR) decoder) without ever leaving the page, and gets blind Spotify Connect playback on their own device.
 
 **One-time setup:**
-1. Deploy `reveal_service/` (a `render.yaml` is included for [Render](https://render.com)'s free tier — build command `pip install -r reveal_service/requirements.txt`, start command `gunicorn reveal_service.app:app`).
-2. Run `python bootstrap_reveal_auth.py` locally once — it opens a browser to grant playback-control permissions and prints a refresh token.
-3. Set `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, and the refresh token as `SPOTIFY_REFRESH_TOKEN` on the deployed service.
+1. Deploy `reveal_service/` (a `render.yaml` is included for [Render](https://render.com)'s free tier — build command `pip install -r reveal_service/requirements.txt`, start command `gunicorn reveal_service.app:app`, no `-w` flag — sessions are stored in-memory and only work with a single worker process).
+2. Add the deployed service's `/callback` URL (e.g. `https://your-service.onrender.com/callback`) to your Spotify app's Redirect URIs in the [Developer Dashboard](https://developer.spotify.com/dashboard).
+3. Set these env vars on the deployed service: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (the `/callback` URL from step 2), and `FLASK_SECRET_KEY` (generate one with `python -c "import secrets; print(secrets.token_hex(32))"`).
 4. Upload `reveal_data.json` via Render's **Secret Files** to `/etc/secrets/reveal_data.json` (re-upload and redeploy whenever you generate a new deck).
 
-**Playing:** start playback on any Spotify Connect device (phone, speaker) so it shows as "active", then scan a card — the service starts that track on the active device automatically. No active device shows a clear error instead of failing silently. Requires Spotify **Premium** (needed for Web API playback control).
+**Before your friends can play:** Spotify's Development Mode caps this app at **5 authorized users, ever**. In the Developer Dashboard, go to your app → **Users and Access** and add each player's exact Spotify account email before they can log in at all. Every player also needs Spotify **Premium** — free accounts get errors from the playback-control endpoints regardless of being allowlisted.
 
-The free Render tier sleeps after ~15 minutes idle, so the very first scan of the night may be slow — open the service's `/health` URL a minute before playing to warm it up.
+**Playing:** share the deployed URL (or a `/reveal/<card_id>` link from a scanned card) with your players; each logs in with their own account, starts playback on their own active device, then scans cards one after another without leaving the page. No active device shows a clear error instead of failing silently.
+
+The free Render tier sleeps after ~15 minutes idle, so the very first scan of the night may be slow — open the service's `/health` URL a minute before playing to warm it up. A restart also clears logged-in sessions (they're in-memory only); if that happens mid-party, players just need to tap "Login with Spotify" again.
 
 ## Tech stack
 
@@ -56,6 +58,7 @@ The free Render tier sleeps after ~15 minutes idle, so the very first scan of th
 - [reportlab](https://www.reportlab.com/documentation/) for PDF generation
 - [qrcode](https://pypi.org/project/qrcode/) for the QR codes
 - [Flask](https://flask.palletsprojects.com/) for the reveal service
+- [jsQR](https://github.com/cozmo/jsQR) (vendored, Apache-2.0) for in-browser QR scanning
 
 ## Known limitation
 

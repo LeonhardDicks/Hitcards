@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hitcards</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #121212;
+            color: #fff;
+            text-align: center;
+            padding: 1rem;
+        }
+        a.button, button {
+            font-size: 1.2rem;
+            padding: 0.7em 1.8em;
+            border-radius: 999px;
+            border: none;
+            background: #1db954;
+            color: #000;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-block;
+            cursor: pointer;
+        }
+        button:disabled {
+            opacity: 0.5;
+        }
+        #camera {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+        video {
+            width: min(90vw, 400px);
+            border-radius: 12px;
+            background: #000;
+        }
+        #camera-status {
+            min-height: 1.5em;
+            font-size: 0.95rem;
+            color: #bbb;
+        }
+        #status {
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            min-height: 1.5em;
+        }
+        #answer {
+            margin: 1.5rem 0;
+            font-size: 1.2rem;
+        }
+        #answer .year {
+            font-size: 2.5rem;
+            font-weight: 700;
+            display: block;
+            margin-bottom: 0.3em;
+        }
+    </style>
+</head>
+<body>
+    <div id="login">
+        <p>Log in with Spotify to start playing.</p>
+        <a class="button" href="#">Login with Spotify</a>
+    </div>
+
+    <div id="camera" hidden>
+        <p>Point the camera at a card's QR code.</p>
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas" hidden></canvas>
+        <div id="camera-status"></div>
+    </div>
+
+    <div id="playing" hidden>
+        <div id="status"></div>
+        <button id="reveal-btn">Reveal</button>
+        <div id="answer" hidden></div>
+        <button id="scan-next-btn" hidden>Scan next card</button>
+    </div>
+
+    <script>
+        const initialState = {
+            loggedIn: {{ logged_in | tojson }},
+            initialCardId: {{ initial_card_id | tojson }}
+        };
+    </script>
+    <script src="{{ url_for('static', filename='jsQR.js') }}"></script>
+    <script src="{{ url_for('static', filename='play.js') }}"></script>
+</body>
+</html>
