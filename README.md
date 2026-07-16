@@ -13,13 +13,15 @@ Each card has a front showing the artist(s), release year (or full date), and so
 
 ## Setup
 
+Requires **Python 3.10+** (the codebase uses `str | None`-style type hints throughout).
+
 ```bash
 python -m venv .venv
 .venv/Scripts/activate   # or source .venv/bin/activate on macOS/Linux
 pip install -r requirements.txt
 ```
 
-Create a [Spotify Developer](https://developer.spotify.com/dashboard) app, then copy `.env.example` to `.env` and fill in your credentials, including `REVEAL_BASE_URL` (the deployed reveal service's URL, see below):
+Create a [Spotify Developer](https://developer.spotify.com/dashboard) app, add `http://127.0.0.1:8888/callback` to its **Redirect URIs** (needed for the local login below), then copy `.env.example` to `.env` and fill in your credentials, including `REVEAL_BASE_URL` (the deployed reveal service's URL, see below):
 
 ```
 SPOTIFY_CLIENT_ID=...
@@ -34,7 +36,15 @@ REVEAL_BASE_URL=https://your-deployed-reveal-service.example.com
 python main.py
 ```
 
-You'll be prompted for a playlist URL, whether to show the full release date or just the year, and how many artists to list per card. This writes `hitcards.pdf` (the print-ready deck) and `reveal_data.json` (the answer key the reveal service reads — never commit this file, it contains the answer to every printed card).
+The first run opens a browser for you to log into Spotify (spotipy caches the resulting token in `.cache` afterward). You'll then be prompted for a playlist URL, whether to show the full release date or just the year, how many artists to list per card, and which duplex-printing orientation to use:
+
+- **Standard** — no adjustment, as originally printed.
+- **Lange Seite drehen (long edge)** — pick this if your printer's duplex setting flips the sheet along its long edge (the usual default for most printers/drivers).
+- **Kurze Seite drehen (short edge)** — pick this if it flips along the short edge instead.
+
+If a card's QR doesn't line up with its song info after cutting, reprint with a different duplex option.
+
+This writes `hitcards.pdf` (the print-ready deck) and `reveal_data.json` (the answer key the reveal service reads — never commit this file, it contains the answer to every printed card). Regenerating the *same* playlist with the *same* formatting choices always reproduces the same card ids, so re-running this only requires a fresh upload to the reveal service (see below) if the playlist or formatting actually changed.
 
 ## Reveal service
 
@@ -44,7 +54,7 @@ You'll be prompted for a playlist URL, whether to show the full release date or 
 1. Deploy `reveal_service/` (a `render.yaml` is included for [Render](https://render.com)'s free tier — build command `pip install -r reveal_service/requirements.txt`, start command `gunicorn reveal_service.app:app`, no `-w` flag — sessions are stored in-memory and only work with a single worker process).
 2. Add the deployed service's `/callback` URL (e.g. `https://your-service.onrender.com/callback`) to your Spotify app's Redirect URIs in the [Developer Dashboard](https://developer.spotify.com/dashboard).
 3. Set these env vars on the deployed service: `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI` (the `/callback` URL from step 2), and `FLASK_SECRET_KEY` (generate one with `python -c "import secrets; print(secrets.token_hex(32))"`).
-4. Upload `reveal_data.json` via Render's **Secret Files** to `/etc/secrets/reveal_data.json` (re-upload and redeploy whenever you generate a new deck).
+4. Upload `reveal_data.json` via Render's **Secret Files** to `/etc/secrets/reveal_data.json` (re-upload and redeploy only when the playlist or formatting choices actually change — regenerating the same deck unchanged reproduces the same card ids, so it already matches what's deployed).
 
 **Before your friends can play:** Spotify's Development Mode caps this app at **5 authorized users, ever**. In the Developer Dashboard, go to your app → **Users and Access** and add each player's exact Spotify account email before they can log in at all. Every player also needs Spotify **Premium** — free accounts get errors from the playback-control endpoints regardless of being allowlisted.
 
