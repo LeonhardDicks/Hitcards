@@ -24,6 +24,10 @@ def find_active_device(spotify: Spotify) -> str:
 
 
 def start_track(spotify: Spotify, track_id: str) -> None:
-    """Starts playback of the given track on the currently active device."""
+    """Starts playback of the given track on the currently active device.
+
+    Raises NoActiveDeviceError (propagated from find_active_device) if
+    nothing is active - the caller (app.py) turns that into a 409 response.
+    """
     device_id = find_active_device(spotify)
     spotify.start_playback(device_id=device_id, uris=[f"spotify:track:{track_id}"])

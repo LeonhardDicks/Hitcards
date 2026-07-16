@@ -1,3 +1,10 @@
+"""Flask app for the reveal service: turns a QR scan into blind, per-visitor Spotify Connect playback.
+
+Routes fall into three groups: auth (/login, /callback, /logout), the
+persistent game page (/play, /reveal/<card_id>), and the JSON API the page's
+JS calls (/api/play/<card_id>, /api/metadata/<card_id>). See README.md for
+the full request flow.
+"""
 import os
 from functools import wraps
 
@@ -19,7 +26,7 @@ app.config.update(
 
 
 def login_required(view):
-    """Resolves the current visitor's own Spotify client, or 401s.
+    """Decorator: resolves the current visitor's own Spotify client, or 401s.
 
     Deliberately doesn't include a login_url in the response: after a session
     expires mid-page (e.g. a Render cold restart), the front-end already knows
@@ -29,6 +36,8 @@ def login_required(view):
     """
     @wraps(view)
     def wrapped(*args, **kwargs):
+        #Look up the calling visitor's own client via their session cookie -
+        #never a shared/global client, so playback always targets their device
         spotify = session_store.get(session.get("session_id"))
         if spotify is None:
             return jsonify(error="login_required"), 401
@@ -39,7 +48,12 @@ def login_required(view):
 
 
 def _safe_next(candidate: str | None) -> str:
-    """Only ever redirect to a same-site relative path, never an external URL."""
+    """Only ever redirect to a same-site relative path, never an external URL.
+
+    Rejects anything that isn't a single leading "/" (blocking both absolute
+    URLs like "https://evil.example.com" and protocol-relative ones like
+    "//evil.example.com"), falling back to the game page instead.
+    """
     if candidate and candidate.startswith("/") and not candidate.startswith("//"):
         return candidate
 
@@ -54,31 +68,40 @@ def health():
 
 @app.get("/login")
 def login():
+    """Starts the OAuth flow: remembers where to return to, then redirects to Spotify's consent screen."""
+    #Step 1: remember which page the visitor should land back on after logging in
     session["next"] = _safe_next(request.args.get("next"))
+    #Step 2: send them to Spotify's own login/consent screen
     return redirect(build_auth_manager().get_authorize_url())
 
 
 @app.get("/callback")
 def callback():
+    """Spotify redirects here after login: exchanges the code for a token and starts the visitor's session."""
+    #Step 1: if the visitor declined access, show a plain error instead of crashing
     error = request.args.get("error")
     if error:
         return f"Spotify login failed: {error}", 400
 
+    #Step 2: exchange the one-time authorization code for a real access/refresh token
     code = request.args.get("code")
     token_info = build_auth_manager().get_access_token(code, as_dict=True, check_cache=False)
 
-    #Each visitor gets their own long-lived client, seeded with their own token -
-    #never the shared/global client the single-account model used to use
+    #Step 3: build this visitor's own long-lived Spotify client, seeded with
+    #their own token - never the shared/global client the single-account
+    #model used to use - and store it server-side under a new session id
     visitor_spotify = Spotify(
         auth_manager=build_auth_manager(MemoryCacheHandler(token_info=token_info))
     )
     session["session_id"] = session_store.create(visitor_spotify)
 
+    #Step 4: send them back to wherever they were trying to go before logging in
     return redirect(session.pop("next", None) or url_for("play_page"))
 
 
 @app.route("/logout", methods=["GET", "POST"])
 def logout():
+    """Ends the visitor's session, both server-side and in their browser cookie."""
     session_store.remove(session.pop("session_id", None))
     session.clear()
     return redirect(url_for("play_page"))
@@ -86,6 +109,7 @@ def logout():
 
 @app.get("/play")
 def play_page():
+    """Renders the persistent game page: login prompt, camera scanner, or an already-active card."""
     card_id = request.args.get("card")
     #Silently ignore an unknown/missing card rather than 404ing the whole page -
     #the camera-scanning state is still perfectly usable without one
@@ -111,6 +135,7 @@ def reveal_redirect(card_id: str):
 @app.post("/api/play/<card_id>")
 @login_required
 def api_play(spotify: Spotify, card_id: str):
+    """Starts this card's track on the calling visitor's own active Spotify device."""
     card = data_store.get(card_id)
     if card is None:
         return jsonify(error="Unknown card"), 404
@@ -126,6 +151,12 @@ def api_play(spotify: Spotify, card_id: str):
 @app.get("/api/metadata/<card_id>")
 @login_required
 def api_metadata(_spotify: Spotify, card_id: str):
+    """Returns a card's answer (title/artists/release_date) - only ever called after Reveal is tapped.
+
+    Takes (and ignores) the visitor's Spotify client like every other
+    login_required route, purely to keep the answer key from being scraped by
+    anyone who never bothered to log in at all.
+    """
     card = data_store.get(card_id)
     if card is None:
         return jsonify(error="Unknown card"), 404

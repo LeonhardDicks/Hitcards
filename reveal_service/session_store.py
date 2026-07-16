@@ -11,7 +11,12 @@ _sessions: dict[str, Spotify] = {}
 
 
 def create(spotify: Spotify) -> str:
-    """Stores a visitor's authenticated client and returns an opaque session id."""
+    """Stores a visitor's authenticated client and returns an opaque session id.
+
+    The id is unpredictable (secrets.token_urlsafe, not a counter or the
+    visitor's own account id) so nobody could guess another visitor's id and
+    hijack their session.
+    """
     session_id = secrets.token_urlsafe(32)
     _sessions[session_id] = spotify
     return session_id
