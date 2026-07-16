@@ -2,9 +2,9 @@ from spotipy import Spotify
 from spotipy.oauth2 import SpotifyOAuth
 from dotenv import load_dotenv
 from urllib.parse import urlparse
+from card_crypto import encode_card_id
 from song import Song
 
-import hashlib
 import os
 import re
 
@@ -125,21 +125,6 @@ class SpotifyClient:
 
         return release_date[:4]
 
-    @staticmethod
-    def make_card_id(track_id: str, title: str, artists: str, release_date: str) -> str:
-        """Deterministic per-card id, hashed from the track plus its printed values.
-
-        Regenerating the same deck with the same formatting always yields the same
-        ids, so Render's reveal_data.json doesn't need re-uploading for an unchanged
-        reprint. Changing the formatting (or the track itself) naturally produces a
-        different id instead of silently overwriting older, differently-printed data.
-        """
-        #Combine everything that's printed on the card into one string, hash it,
-        #and keep only the first 10 hex characters - short enough for a compact
-        #QR code, long enough that two different cards colliding is negligible
-        digest = hashlib.sha256(f"{track_id}|{title}|{artists}|{release_date}".encode())
-        return digest.hexdigest()[:10]
-
     def get_playlist_tracks(
         self,
         playlist_url: str,
@@ -178,14 +163,15 @@ class SpotifyClient:
                     date_format
                 )
 
-                #Step 4: build the Song, deriving card_id from the same printed
-                #values so it stays reproducible across regenerations
+                #Step 4: build the Song. card_id is an encrypted token carrying
+                #all four values, so it stays reproducible across regenerations
+                #(same inputs -> same token) without needing any separate answer file
                 tracks.append(Song(
                     title=title,
                     artists=artists,
                     release_date=release_date,
                     track_id=track["id"],
-                    card_id=self.make_card_id(track["id"], title, artists, release_date)
+                    card_id=encode_card_id(track["id"], title, artists, release_date)
                 ))
 
             #Step 5: advance to the next page, or stop if this was the last one

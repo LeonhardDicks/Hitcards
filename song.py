@@ -21,11 +21,13 @@ class Song:
     year (see SpotifyClient.format_release_date)."""
 
     track_id: str
-    """Bare Spotify track id (no 'spotify:track:' prefix). Used server-side only,
-    by the reveal service, to start playback - never shown to the player."""
+    """Bare Spotify track id (no 'spotify:track:' prefix). Already embedded
+    inside card_id below, but kept as its own field too since it's free from
+    the API response and convenient to have directly (e.g. for debugging)."""
 
     card_id: str
-    """Opaque id encoded in this card's QR code. Deterministically derived from
-    track_id plus the exact printed title/artists/release_date (see
-    SpotifyClient.make_card_id), so regenerating the same deck with the same
-    formatting always reproduces the same card_id."""
+    """Encrypted token encoded in this card's QR code (see card_crypto.py).
+    Carries track_id/title/artists/release_date directly - decrypting it *is*
+    the reveal service's lookup, no separate answer file needed. Deterministic:
+    regenerating the same deck with the same formatting always reproduces the
+    same card_id, since it's derived from the exact same printed values."""

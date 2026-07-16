@@ -12,7 +12,8 @@ from flask import Flask, jsonify, redirect, render_template, request, session, u
 from spotipy import Spotify
 from spotipy.cache_handler import MemoryCacheHandler
 
-from . import data_store, session_store
+from card_crypto import decode_card_id
+from . import session_store
 from .playback import NoActiveDeviceError, start_track
 from .spotify_auth import build_auth_manager
 
@@ -113,7 +114,7 @@ def play_page():
     card_id = request.args.get("card")
     #Silently ignore an unknown/missing card rather than 404ing the whole page -
     #the camera-scanning state is still perfectly usable without one
-    initial_card_id = card_id if data_store.get(card_id) is not None else None
+    initial_card_id = card_id if decode_card_id(card_id) is not None else None
     logged_in = session_store.get(session.get("session_id")) is not None
 
     return render_template(
@@ -126,7 +127,7 @@ def play_page():
 @app.get("/reveal/<card_id>")
 def reveal_redirect(card_id: str):
     """What's actually printed on physical cards - keeps existing decks working."""
-    if data_store.get(card_id) is None:
+    if decode_card_id(card_id) is None:
         return "Unknown card", 404
 
     return redirect(url_for("play_page", card=card_id))
@@ -136,7 +137,7 @@ def reveal_redirect(card_id: str):
 @login_required
 def api_play(spotify: Spotify, card_id: str):
     """Starts this card's track on the calling visitor's own active Spotify device."""
-    card = data_store.get(card_id)
+    card = decode_card_id(card_id)
     if card is None:
         return jsonify(error="Unknown card"), 404
 
@@ -157,7 +158,7 @@ def api_metadata(_spotify: Spotify, card_id: str):
     login_required route, purely to keep the answer key from being scraped by
     anyone who never bothered to log in at all.
     """
-    card = data_store.get(card_id)
+    card = decode_card_id(card_id)
     if card is None:
         return jsonify(error="Unknown card"), 404
 

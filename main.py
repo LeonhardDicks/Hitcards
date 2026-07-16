@@ -1,12 +1,10 @@
 """Interactive CLI: turns a Spotify playlist into a printable Hitcards deck.
 
-Run with `python main.py`. Produces two files in the current directory:
-- hitcards.pdf: the print-ready card deck (front = song info, back = QR code)
-- reveal_data.json: the answer key the deployed reveal service reads, keyed
-  by the same card_id encoded in each QR code
+Run with `python main.py`. Produces hitcards.pdf in the current directory -
+the print-ready card deck (front = song info, back = QR code). Each QR code's
+card_id is a self-contained encrypted token (see card_crypto.py), so there's
+no separate answer-key file to keep in sync with the deployed reveal service.
 """
-import json
-
 from spotify_client import SpotifyClient
 from card_generator import CardGenerator
 
@@ -49,23 +47,7 @@ tracks = spotify_client.get_playlist_tracks(
 card_generator = CardGenerator("hitcards.pdf", duplex_mode=duplex_mode)
 card_generator.create_pdf(tracks)
 
-#Step 5: write the reveal service's answer key alongside it - keyed by the
-#opaque card_id encoded in each QR code, never the human-readable content
-#directly, so this file (not the QR codes themselves) is the only place the
-#actual answers live
-reveal_data = {
-    track.card_id: {
-        "title": track.title,
-        "artists": track.artists,
-        "release_date": track.release_date,
-        "track_id": track.track_id
-    }
-    for track in tracks
-}
-with open("reveal_data.json", "w", encoding="utf-8") as f:
-    json.dump(reveal_data, f, ensure_ascii=False, indent=2)
-
-#Step 6: print a quick summary of every card generated, for a sanity check
+#Step 5: print a quick summary of every card generated, for a sanity check
 for i, track in enumerate(tracks, start=1):
 
     print(
@@ -76,4 +58,3 @@ for i, track in enumerate(tracks, start=1):
     )
 
 print("PDF wurde erstellt: hitcards.pdf")
-print("Antwortdaten fuer den Reveal-Service wurden erstellt: reveal_data.json")
