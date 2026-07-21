@@ -40,8 +40,8 @@ python main.py
 The first run opens a browser for you to log into Spotify (spotipy caches the resulting token in `.cache` afterward). You'll then be prompted for a playlist URL, whether to show the full release date or just the year, how many artists to list per card, and which duplex-printing orientation to use:
 
 - **Standard** — no adjustment, as originally printed.
-- **Lange Seite drehen (long edge)** — pick this if your printer's duplex setting flips the sheet along its long edge (the usual default for most printers/drivers).
-- **Kurze Seite drehen (short edge)** — pick this if it flips along the short edge instead.
+- **Rotation along long edge** — pick this if your printer's duplex setting flips the sheet along its long edge (the usual default for most printers/drivers).
+- **Rotation along short edge** — pick this if it flips along the short edge instead.
 
 If a card's QR doesn't line up with its song info after cutting, reprint with a different duplex option.
 
